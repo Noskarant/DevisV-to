@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { GuidePage } from "@/components/seo/guide-page";
 import { JsonLd } from "@/components/seo/json-ld";
 import { getGuide, guides } from "@/lib/seo/guides";
+import { englishGuideByFrenchSlug } from "@/lib/seo/english-guides";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.devisveto.fr";
 
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: guide.metaTitle,
     description: guide.description,
-    alternates: { canonical },
+    alternates: { canonical, languages: { fr: canonical, en: "/en/guides/" + englishGuideByFrenchSlug.get(guide.slug)?.slug, "x-default": canonical } },
     keywords: [
       guide.metaTitle.toLowerCase(),
       "devis vétérinaire",
