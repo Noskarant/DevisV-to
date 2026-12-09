@@ -1,4 +1,5 @@
 import "server-only";
+import { createElement } from "react";
 import { documentReceivedEmail } from "@/emails/DocumentReceivedEmail";
 import { feedbackRequestEmail } from "@/emails/FeedbackRequestEmail";
 import { needsInformationEmail } from "@/emails/NeedsInformationEmail";
@@ -18,7 +19,12 @@ export function sendDocumentReceivedEmail(to: string, petName: string) {
   return sendEmail({ to, ...documentReceivedEmail({ petName }) });
 }
 
-export function sendPreviewReadyEmail(to: string, petName: string, previewUrl: string) {
+export function sendPreviewReadyEmail(to: string, petName: string, previewUrl: string, locale: "fr" | "en" = "fr") {
+  if (locale === "en") {
+    const subject = "Your veterinary document preview is ready";
+    const text = `Hello, the preview for ${petName} is ready. Open your private preview: ${previewUrl}. DevisVéto explains the document, not medical needs or prices.`;
+    return sendEmail({to,subject,text,react:createElement("div",null,createElement("h1",null,subject),createElement("p",null,`Your preview for ${petName} is ready.`),createElement("a",{href:previewUrl},"Open your private preview"),createElement("p",null,"DevisVéto explains documents and does not provide veterinary advice."))});
+  }
   return sendEmail({ to, ...previewReadyEmail({ petName, previewUrl }) });
 }
 
