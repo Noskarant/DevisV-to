@@ -84,6 +84,7 @@ export async function POST(request: Request) {
     }
 
     const priceInfo = PRODUCT_PRICES[plan];
+    const currency = locale === "en" ? "usd" : "eur";
     const { data: payment, error: paymentError } = await supabase
       .from("payments")
       .insert({
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
         case_id: caseId,
         product_type: plan,
         amount: priceInfo.amount,
-        currency: "eur",
+        currency,
         status: "pending",
       })
       .select("id")
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
       user_id: caseRow.user_id,
       case_id: caseId,
       event_name: "checkout_started",
-      metadata: { source: "public_preview", plan },
+      metadata: { source: "public_preview", plan, currency },
     });
 
     if (!stripe) {
@@ -138,7 +139,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ url: `${appUrl}/apercu/${token}?payment=success&mock=true`, mock: true });
     }
 
-    const priceId = getStripePriceId(plan);
+    // The existing price IDs are EUR-only. English checkout uses an explicit USD price.
+    const priceId = locale === "en" ? null : getStripePriceId(plan);
     const monthly = plan === "monthly";
     const commonMetadata = {
       case_id: caseId,
@@ -154,15 +156,18 @@ export async function POST(request: Request) {
       client_reference_id: caseId,
       customer_email: profile?.email || undefined,
       allow_promotion_codes: false,
+      ...(locale === "en" ? { adaptive_pricing: { enabled: false } } : {}),
       line_items: priceId
         ? [{ price: priceId, quantity: 1 }]
         : [
             {
               price_data: {
-                currency: "eur",
+                currency,
                 product_data: {
-                  name: priceInfo.label,
-                  description: monthly
+                  name: locale === "en" && !monthly ? "DevisVéto single report" : priceInfo.label,
+                  description: locale === "en"
+                    ? (monthly ? "This report included, then one analysis credit per month, with up to three available." : "All line explanations, factual checks and personalised questions.")
+                    : monthly
                     ? "Cette analyse incluse, puis 1 crédit d’analyse par mois, cumulable jusqu’à 3."
                     : "Toutes les lignes expliquées, les points à clarifier et les questions personnalisées.",
                 },
