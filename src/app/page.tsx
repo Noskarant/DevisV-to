@@ -283,6 +283,7 @@ export default async function HomePage() {
           <div className="flex items-center gap-3"><BrandMark className="h-9 w-9" /><div><p className="text-sm font-semibold text-[#123f38]">DevisVéto</p><p className="text-xs text-[#829791]">Explication et suivi documentaire vétérinaire</p></div></div>
           <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-semibold text-[#5f7d76]">
             <Link href="/guides/comprendre-devis-veterinaire" className="hover:text-[#0c5b50]">Guide devis vétérinaire</Link>
+            <Link href="/guides" className="hover:text-[#0c5b50]">Tous les guides vétérinaires</Link>
             <Link href="/ce-que-fait-devisveto" className="hover:text-[#0c5b50]">Ce que fait DevisVéto</Link>
             <Link href="/confidentialite" className="hover:text-[#0c5b50]">Confidentialité</Link>
           </nav>
