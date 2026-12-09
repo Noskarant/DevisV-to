@@ -66,23 +66,26 @@ function isRevisionEligible(previousCase: {
 }
 
 export async function POST(request: Request) {
+  let locale: "fr" | "en" = "fr";
+  const tr = (fr: string, en: string) => locale === "en" ? en : fr;
   let cleanup: { caseId: string; storagePath: string } | null = null;
   try {
     let formData: FormData;
     try {
       formData = await request.formData();
+      locale = formData.get("locale") === "en" ? "en" : "fr";
     } catch {
-      return NextResponse.json({ error: "Formulaire invalide." }, { status: 400 });
+      return NextResponse.json({ error: tr("Formulaire invalide.","Invalid form.") }, { status: 400 });
     }
     const file = formData.get("file");
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: "Ajoutez un devis ou une facture." }, { status: 400 });
+      return NextResponse.json({ error: tr("Ajoutez un devis ou une facture.","Add a veterinary estimate or invoice.") }, { status: 400 });
     }
     if (!ALLOWED_MIME.has(file.type)) {
-      return NextResponse.json({ error: "Format non pris en charge. Utilisez un PDF, JPG, PNG ou HEIC." }, { status: 415 });
+      return NextResponse.json({ error: tr("Format non pris en charge. Utilisez un PDF, JPG, PNG ou HEIC.","Unsupported format. Use PDF, JPG, PNG or HEIC.") }, { status: 415 });
     }
     if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: "Le document doit faire moins de 10 Mo." }, { status: 400 });
+      return NextResponse.json({ error: tr("Le document doit faire moins de 10 Mo.","The document must be under 10 MB.") }, { status: 400 });
     }
 
     const rawInput = Object.fromEntries(
@@ -102,7 +105,7 @@ export async function POST(request: Request) {
     );
     const parsed = inputSchema.safeParse(rawInput);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Informations invalides." }, { status: 400 });
+      return NextResponse.json({ error: locale === "en" ? "Please check your email, pet details and required consent." : parsed.error.issues[0]?.message ?? "Informations invalides." }, { status: 400 });
     }
 
     const input = parsed.data;
@@ -128,7 +131,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Un espace existe déjà pour cette adresse. Connectez-vous avant d'ajouter un document à ce compte.",
+              tr("Un espace existe déjà pour cette adresse. Connectez-vous avant d'ajouter un document à ce compte.","An account already exists for this email. Please sign in before adding a document."),
           },
           { status: 409 }
         );
@@ -143,13 +146,13 @@ export async function POST(request: Request) {
       .eq("user_id", profile.id)
       .gte("created_at", oneHourAgo);
     if ((count ?? 0) >= 5) {
-      return NextResponse.json({ error: "Trop de demandes ont été envoyées récemment. Réessayez dans une heure." }, { status: 429 });
+      return NextResponse.json({ error: tr("Trop de demandes ont été envoyées récemment. Réessayez dans une heure.","Too many recent requests. Try again in an hour.") }, { status: 429 });
     }
 
     let pet: { id: string; name: string; species: "chien" | "chat" | "autre" } | null = null;
     if (input.pet_id) {
       if (!sessionUser || sessionUser.id !== profile.id) {
-        return NextResponse.json({ error: "Reconnectez-vous pour ajouter ce document à la fiche de cet animal." }, { status: 403 });
+        return NextResponse.json({ error: tr("Reconnectez-vous pour ajouter ce document à la fiche de cet animal.","Sign in again to add this document to your pet's record.") }, { status: 403 });
       }
       const { data: selectedPet } = await supabase
         .from("pets")
@@ -158,7 +161,7 @@ export async function POST(request: Request) {
         .eq("user_id", profile.id)
         .is("archived_at", null)
         .maybeSingle();
-      if (!selectedPet) return NextResponse.json({ error: "Fiche animal introuvable." }, { status: 404 });
+      if (!selectedPet) return NextResponse.json({ error: tr("Fiche animal introuvable.","Pet record not found.") }, { status: 404 });
       pet = selectedPet;
     } else {
       const { data: matchingPets } = await supabase
@@ -244,6 +247,7 @@ export async function POST(request: Request) {
       emergencyContext: input.emergency_context,
       userDescription: input.user_description,
       primaryQuestion: input.primary_question,
+      locale,
     });
 
     if (preview.document_readability === "insufficient") {
@@ -251,7 +255,7 @@ export async function POST(request: Request) {
       await supabase.from("cases").delete().eq("id", caseRow.id);
       cleanup = null;
       return NextResponse.json(
-        { error: "Le document n’est pas assez lisible pour préparer un rapport fiable. Ajoutez le PDF original ou une photo plus nette, prise bien à plat et sans reflet." },
+        { error: tr("Le document n’est pas assez lisible pour préparer un rapport fiable. Ajoutez le PDF original ou une photo plus nette, prise bien à plat et sans reflet.","The document is not readable enough for a reliable report. Add the original PDF or a clearer, flat photo without glare.") },
         { status: 422 }
       );
     }
@@ -317,6 +321,7 @@ export async function POST(request: Request) {
       event_name: "public_preview_created",
       metadata: {
         token,
+        locale,
         source: input.pet_id ? "pet_record" : "public_funnel",
         filename: file.name,
         revision_comparison: revisionEligible,
@@ -327,14 +332,14 @@ export async function POST(request: Request) {
 
     cleanup = null;
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
-    await sendPreviewReadyEmail(profile.email, pet.name, `${appUrl}/apercu/${token}`);
+    await sendPreviewReadyEmail(profile.email, pet.name, `${appUrl}/apercu/${token}`, locale);
     return NextResponse.json({ url: `/apercu/${token}`, revisionIncluded: revisionEligible });
   } catch (error) {
     if (error instanceof Error && error.message === "ACCOUNT_REQUIRES_LOGIN") {
       return NextResponse.json(
         {
           error:
-            "Un espace existe déjà pour cette adresse. Connectez-vous avant d'ajouter un document à ce compte.",
+            tr("Un espace existe déjà pour cette adresse. Connectez-vous avant d'ajouter un document à ce compte.","An account already exists for this email. Please sign in before adding a document."),
         },
         { status: 409 }
       );
@@ -349,7 +354,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "L'analyse IA détaillée n'a pas pu être finalisée. Aucun rapport générique n'a été créé ; réessayez dans quelques instants.",
+            tr("L'analyse IA détaillée n'a pas pu être finalisée. Aucun rapport générique n'a été créé ; réessayez dans quelques instants.","The detailed AI analysis could not be completed. No generic report was created; please try again shortly."),
         },
         { status: 502 }
       );
@@ -360,6 +365,6 @@ export async function POST(request: Request) {
       await supabase.storage.from("case-documents").remove([cleanup.storagePath]);
       await supabase.from("cases").delete().eq("id", cleanup.caseId);
     }
-    return NextResponse.json({ error: "Nous n’avons pas pu préparer l’aperçu. Vérifiez le document puis réessayez." }, { status: 500 });
+    return NextResponse.json({ error: tr("Nous n’avons pas pu préparer l’aperçu. Vérifiez le document puis réessayez.","We could not prepare the preview. Check the document and try again.") }, { status: 500 });
   }
 }
