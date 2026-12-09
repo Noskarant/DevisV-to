@@ -318,7 +318,7 @@ export const careTopics = [
   {
     "category": "Interventions chirurgicales",
     "parent": "devis-veterinaire-operation",
-    "slug": "devis-veterinaire-atrophie-masse-exerese",
+    "slug": "devis-veterinaire-exerese-masse",
     "title": "Exérèse d’une masse : comprendre le devis vétérinaire",
     "meaning": "L’exérèse désigne un retrait chirurgical ; l’analyse de la masse peut constituer un poste distinct.",
     "check": "Vérifiez si l’examen histologique et les frais de laboratoire sont inclus.",
