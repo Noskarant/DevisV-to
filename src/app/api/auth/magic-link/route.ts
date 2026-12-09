@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
       type: "magiclink",
       email,
       options: {
-        redirectTo: `${origin}/auth/callback`,
+        redirectTo: `${origin}/auth/callback${locale === "en" ? "?locale=en" : ""}`,
       },
     });
 
@@ -112,7 +112,9 @@ export async function POST(request: NextRequest) {
     }
 
     await sendMagicLinkEmail(email, actionLink, locale);
-    return NextResponse.json({ ok: true });
+    const response = NextResponse.json({ ok: true });
+    response.cookies.set("devis_locale", locale, { path: "/", maxAge: 31536000, sameSite: "lax" });
+    return response;
   } catch (error) {
     console.error("[MAGIC_LINK_SEND]", error instanceof Error ? error.message : "unknown");
     return NextResponse.json(
