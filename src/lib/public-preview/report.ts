@@ -65,9 +65,9 @@ export function firstRelation<T>(relation: T | T[] | null | undefined): T | null
   return Array.isArray(relation) ? relation[0] ?? null : relation;
 }
 
-export function formatMoney(amount: number | null, currency = "EUR") {
-  if (amount === null || !Number.isFinite(amount)) return "Montant à confirmer";
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(amount);
+export function formatMoney(amount: number | null, currency = "EUR", locale: "fr" | "en" = "fr") {
+  if (amount === null || !Number.isFinite(amount)) return locale === "en" ? "Amount to confirm" : "Montant à confirmer";
+  return new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-FR", { style: "currency", currency }).format(amount);
 }
 
 export function getPreviewPet(data: PublicPreviewData): ReportPet | null {
@@ -212,9 +212,10 @@ function buildComparison(data: PublicPreviewData, preview: PreviewPayload, toCon
   };
 }
 
-function buildReviewState(data: PublicPreviewData, paid: boolean): ReviewState {
+function buildReviewState(data: PublicPreviewData, paid: boolean, locale: "fr" | "en" = "fr"): ReviewState {
   const reviewedAt = data.report?.reviewed_at || null;
   const version = Number(data.report?.version || 1);
+  if(locale === "en") return reviewedAt ? {label:`Reviewed on ${new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short"}).format(new Date(reviewedAt))}`,detail:"This version has been checked against the submitted document. This is not a medical assessment.",reviewedAt,version} : paid ? {label:"Document review pending",detail:"The report is available. A person still needs to check the lines and amounts against the source document.",reviewedAt:null,version} : {label:"Automated analysis complete",detail:"The document has been extracted, structured and checked using factual rules. Human review is part of the full report.",reviewedAt:null,version};
   if (reviewedAt) {
     return {
       label: `Vérifié le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(reviewedAt))}`,
@@ -252,7 +253,8 @@ export function buildReportViewModel(data: PublicPreviewData): ReportViewModel {
   const pet = getPreviewPet(data);
   const paid = isPreviewPaid(data);
   const documentLabel = data.caseRow.document_type === "facture" ? "Facture" : "Devis";
-  const amountLabel = formatMoney(preview.total_amount, preview.currency);
+  const locale = preview.locale ?? "fr";
+  const amountLabel = formatMoney(preview.total_amount, preview.currency, locale);
   const toConfirm = unique([
     ...preview.clarifications,
     ...preview.lines.flatMap((line) => [line.clarification, ...line.elements_to_confirm]),
@@ -262,7 +264,7 @@ export function buildReportViewModel(data: PublicPreviewData): ReportViewModel {
   const clearlyIndicated = unique([
     `${preview.lines.length} prestation${preview.lines.length > 1 ? "s" : ""} identifiée${preview.lines.length > 1 ? "s" : ""}.`,
     preview.total_amount !== null ? `Montant total indiqué : ${amountLabel}.` : null,
-    highestLine?.amount !== null && highestLine ? `Poste au montant le plus élevé : ${highestLine.original_label} — ${formatMoney(highestLine.amount, preview.currency)}.` : null,
+    highestLine?.amount !== null && highestLine ? `Poste au montant le plus élevé : ${highestLine.original_label} — ${formatMoney(highestLine.amount, preview.currency, locale)}.` : null,
     preview.page_count ? `Document de ${preview.page_count} page${preview.page_count > 1 ? "s" : ""}.` : null,
   ]);
   const keyFacts = unique([
@@ -286,17 +288,17 @@ export function buildReportViewModel(data: PublicPreviewData): ReportViewModel {
     documentLabel,
     createdAt: data.report?.created_at || data.caseRow.created_at,
     summaryParagraph: preview.summary,
-    keyFacts,
-    clearlyIndicated,
+    keyFacts: locale === "en" ? [preview.total_amount === null ? "Total to confirm" : amountLabel+" total",preview.lines.length+" services identified",toConfirm.length+" points to clarify",preview.questions.length+" questions prepared"] : keyFacts,
+    clearlyIndicated: locale === "en" ? [preview.lines.length+" services identified.",...(preview.total_amount !== null ? ["Stated total: "+amountLabel+"."] : []),...(highestLine?.amount != null ? ["Highest line amount: "+highestLine.original_label+" — "+formatMoney(highestLine.amount,preview.currency,locale)+"."] : []),...(preview.page_count ? ["Document length: "+preview.page_count+" page(s)."] : [])] : clearlyIndicated,
     toConfirm,
-    conclusion,
+    conclusion: locale === "en" ? `This ${documentLabel === "Devis" ? "estimate" : "invoice"} concerns ${preview.intervention} and contains ${preview.lines.length} service(s)${preview.total_amount !== null ? " with a stated total of "+amountLabel : ""}. Explanations are linked to the document and remain strictly factual. ${toConfirm.length ? toConfirm.length+" point(s) should be clarified directly with the clinic." : "No major point requiring clarification was detected in the readable information."}` : conclusion,
     categoryTotals,
     representativeLine: selectRepresentativeLine(preview.lines),
     documentChecks: preview.document_checks,
     priorityQuestions,
     emailSubject: preview.email_subject,
     emailBody: preview.email_body,
-    reviewState: buildReviewState(data, paid),
+    reviewState: buildReviewState(data, paid, locale),
     sourceCoverage: preview.lines.length ? Math.round((sourcedCount / preview.lines.length) * 100) : 0,
     comparison: buildComparison(data, preview, toConfirm),
     revisionEligibleUntil: revisionDeadline(data, paid),
