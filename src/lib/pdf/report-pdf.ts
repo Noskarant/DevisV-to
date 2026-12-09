@@ -101,11 +101,12 @@ function wrapText(text: string, width: number, size: number, font: Font) {
   return output;
 }
 
-function money(amount: number | null, currency: string) {
-  return pdfText(formatMoney(amount, currency));
+function money(amount: number | null, currency: string, locale: "fr" | "en" = "fr") {
+  return pdfText(formatMoney(amount, currency, locale));
 }
 
-function readingLabel(status: ReportViewModel["preview"]["lines"][number]["reading_status"]) {
+function readingLabel(status: ReportViewModel["preview"]["lines"][number]["reading_status"], locale: "fr" | "en" = "fr") {
+  if(locale === "en") return ({clear:"Clearly stated in document",uncertain:"Reading to verify",missing:"Not specified in document",possibly_included:"Possibly included in a bundled line"} as const)[status];
   return {
     clear: "Lu clairement dans le document",
     uncertain: "Lecture à vérifier",
@@ -119,7 +120,7 @@ class PdfWriter {
   private commands: string[] = [];
   private y = PAGE_HEIGHT - MARGIN;
 
-  constructor() {
+  constructor(private readonly locale: "fr" | "en" = "fr") {
     this.startPage(false);
   }
 
@@ -128,7 +129,7 @@ class PdfWriter {
     this.y = PAGE_HEIGHT - MARGIN;
     if (withHeader) {
       this.textAt("DevisVéto", MARGIN, this.y, 11.5, "bold", COLORS.forest);
-      this.textRight("Rapport documentaire", PAGE_WIDTH - MARGIN, this.y, 9.2, "regular", COLORS.muted);
+      this.textRight((this.locale === "en" ? "Document report" : "Rapport documentaire"), PAGE_WIDTH - MARGIN, this.y, 9.2, "regular", COLORS.muted);
       this.y -= 18;
       this.ruleAt(this.y);
       this.y -= 24;
@@ -137,7 +138,7 @@ class PdfWriter {
 
   private finishPage() {
     const pageNumber = this.pages.length + 1;
-    this.textAt("DevisVéto - explication documentaire, sans avis vétérinaire", MARGIN, 28, 8, "regular", COLORS.muted);
+    this.textAt((this.locale === "en" ? "DevisVeto - document explanation, not veterinary advice" : "DevisVéto - explication documentaire, sans avis vétérinaire"), MARGIN, 28, 8, "regular", COLORS.muted);
     this.textRight(String(pageNumber), PAGE_WIDTH - MARGIN, 28, 8, "regular", COLORS.muted);
     this.pages.push(this.commands);
   }
@@ -286,22 +287,22 @@ class PdfWriter {
     const coverHeight = 218;
     this.fillRect(0, PAGE_HEIGHT - coverHeight, PAGE_WIDTH, coverHeight, COLORS.forest);
     this.textAt("DevisVéto", MARGIN, PAGE_HEIGHT - 54, 15.5, "bold", COLORS.white);
-    this.textAt("RAPPORT DOCUMENTAIRE COMPLET", MARGIN, PAGE_HEIGHT - 86, 9.2, "bold", COLORS.paleStrong);
-    const title = `${report.documentLabel} de ${report.pet?.name || "votre animal"} - en clair`;
+    this.textAt((this.locale === "en" ? "FULL DOCUMENT REPORT" : "RAPPORT DOCUMENTAIRE COMPLET"), MARGIN, PAGE_HEIGHT - 86, 9.2, "bold", COLORS.paleStrong);
+    const title = this.locale === "en" ? `${report.documentLabel === "Devis" ? "Estimate" : "Invoice"} for ${report.pet?.name || "your pet"} - explained` : `${report.documentLabel} de ${report.pet?.name || "votre animal"} - en clair`;
     let titleY = PAGE_HEIGHT - 124;
     for (const line of wrapText(title, CONTENT_WIDTH - 20, 27, "bold")) {
       this.textAt(line, MARGIN, titleY, 27, "bold", COLORS.white);
       titleY -= 31;
     }
-    this.textAt(`${report.preview.lines.length} prestations identifiées`, MARGIN, PAGE_HEIGHT - 193, 10.2, "regular", COLORS.paleStrong);
-    this.textRight(money(report.preview.total_amount, report.preview.currency), PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 193, 15, "bold", COLORS.white);
+    this.textAt(this.locale === "en" ? `${report.preview.lines.length} services identified` : `${report.preview.lines.length} prestations identifiées`, MARGIN, PAGE_HEIGHT - 193, 10.2, "regular", COLORS.paleStrong);
+    this.textRight(money(report.preview.total_amount, report.preview.currency, this.locale), PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 193, 15, "bold", COLORS.white);
     this.y = PAGE_HEIGHT - coverHeight - 34;
 
-    this.label("Avant de répondre à la clinique");
-    this.heading("L’essentiel en cinq minutes", 21);
+    this.label((this.locale === "en" ? "Before speaking with your vet" : "Avant de répondre à la clinique"));
+    this.heading((this.locale === "en" ? "The essentials in five minutes" : "L’essentiel en cinq minutes"), 21);
     this.paragraph(report.summaryParagraph, 14);
     this.metricCards(report.keyFacts);
-    this.twoColumnSummary("Trois faits essentiels", report.clearlyIndicated, "Trois questions prioritaires", report.priorityQuestions);
+    this.twoColumnSummary((this.locale === "en" ? "Three key facts" : "Trois faits essentiels"), report.clearlyIndicated, (this.locale === "en" ? "Three priority questions" : "Trois questions prioritaires"), report.priorityQuestions);
     this.notice(report.reviewState.label, report.reviewState.detail);
   }
 
@@ -314,8 +315,8 @@ class PdfWriter {
     const titleWidth = CONTENT_WIDTH - 142;
     const titleLines = wrapText(line.original_label, titleWidth, 12, "bold");
     const headerHeight = Math.max(47, 20 + titleLines.length * 14);
-    const statusText = `${readingLabel(line.reading_status)}${line.source_page ? ` - page ${line.source_page}` : ""}`;
-    const sourceLines = line.source_quote ? wrapText(`Source : « ${line.source_quote} »`, innerWidth - 12, 9.2, "regular") : [];
+    const statusText = `${readingLabel(line.reading_status, this.locale)}${line.source_page ? ` - page ${line.source_page}` : ""}`;
+    const sourceLines = line.source_quote ? wrapText(`${this.locale === "en" ? "Source:" : "Source :"} « ${line.source_quote} »`, innerWidth - 12, 9.2, "regular") : [];
     const explanationLines = wrapText(line.explanation, innerWidth, 10.2, "regular");
     const explicit = line.explicit_elements.slice(0, 4);
     const missing = (line.elements_to_confirm.length ? line.elements_to_confirm : line.clarification ? [line.clarification] : []).slice(0, 4);
@@ -339,7 +340,7 @@ class PdfWriter {
     this.fillRect(MARGIN + 12, top - 34, 24, 24, COLORS.forest);
     this.textAt(String(index + 1), MARGIN + 19, top - 27, 9.5, "bold", COLORS.white);
     this.drawLines(titleLines, MARGIN + 46, top - 19, 12, 14, "bold", COLORS.forest);
-    this.textRight(money(line.amount, currency), PAGE_WIDTH - MARGIN - 12, top - 20, 11.2, "bold", COLORS.forest);
+    this.textRight(money(line.amount, currency, this.locale), PAGE_WIDTH - MARGIN - 12, top - 20, 11.2, "bold", COLORS.forest);
     this.textAt(line.category.toUpperCase(), MARGIN + 46, top - headerHeight + 10, 7.8, "bold", COLORS.muted);
 
     let currentY = top - headerHeight - 15;
@@ -351,7 +352,7 @@ class PdfWriter {
       currentY = this.drawLines(sourceLines, MARGIN + 25, currentY, 9.2, 12.4, "regular", COLORS.muted) - 8;
     }
 
-    this.textAt("CE QUE CELA SIGNIFIE", MARGIN + 14, currentY, 8.2, "bold", COLORS.green);
+    this.textAt((this.locale === "en" ? "WHAT THIS MEANS" : "CE QUE CELA SIGNIFIE"), MARGIN + 14, currentY, 8.2, "bold", COLORS.green);
     currentY -= 17;
     currentY = this.drawLines(explanationLines, MARGIN + 14, currentY, 10.2, 14.2, "regular", COLORS.body) - 9;
 
@@ -360,7 +361,7 @@ class PdfWriter {
       const rightX = leftX + columnWidth + columnGap;
       if (explicit.length) {
         this.fillRect(leftX, currentY - columnHeight + 7, columnWidth, columnHeight, COLORS.pale);
-        this.textAt("CE QUI EST ÉCRIT", leftX + 10, currentY - 9, 8, "bold", COLORS.green);
+        this.textAt((this.locale === "en" ? "WHAT IS STATED" : "CE QUI EST ÉCRIT"), leftX + 10, currentY - 9, 8, "bold", COLORS.green);
         let itemY = currentY - 26;
         explicit.forEach((item) => {
           const lines = wrapText(item, columnWidth - 26, 9.3, "regular");
@@ -370,7 +371,7 @@ class PdfWriter {
       }
       if (missing.length) {
         this.fillRect(rightX, currentY - columnHeight + 7, columnWidth, columnHeight, COLORS.coralPale);
-        this.textAt("À CONFIRMER", rightX + 10, currentY - 9, 8, "bold", COLORS.coral);
+        this.textAt((this.locale === "en" ? "TO CLARIFY" : "À CONFIRMER"), rightX + 10, currentY - 9, 8, "bold", COLORS.coral);
         let itemY = currentY - 26;
         missing.forEach((item) => {
           const lines = wrapText(item, columnWidth - 26, 9.3, "regular");
@@ -384,7 +385,7 @@ class PdfWriter {
     if (questionLines.length) {
       const questionHeightDraw = 25 + questionLines.length * 13.8;
       this.fillRect(MARGIN + 14, currentY - questionHeightDraw + 5, innerWidth, questionHeightDraw, COLORS.paleStrong);
-      this.textAt("QUESTION À POSER", MARGIN + 25, currentY - 10, 8.1, "bold", COLORS.green);
+      this.textAt((this.locale === "en" ? "QUESTION TO ASK" : "QUESTION À POSER"), MARGIN + 25, currentY - 10, 8.1, "bold", COLORS.green);
       this.drawLines(questionLines, MARGIN + 25, currentY - 28, 10, 13.8, "bold", COLORS.forest);
     }
 
@@ -441,17 +442,19 @@ function buildPdfObjects(pageStreams: string[]) {
 }
 
 export function generateReportPdf(report: ReportViewModel) {
-  const pdf = new PdfWriter();
+  const locale = report.preview.locale ?? "fr";
+  const tr = (fr:string,en:string)=>locale==="en"?en:fr;
+  const pdf = new PdfWriter(locale);
   pdf.cover(report);
 
-  pdf.section("Détail du document", "Chaque prestation, expliquée clairement", 170, true);
+  pdf.section(tr("Détail du document","Document details"), tr("Chaque prestation, expliquée clairement","Every service, clearly explained"), 170, true);
   report.preview.lines.forEach((line, index) => pdf.lineDetail(line, report.preview.currency, index));
 
   if (report.documentChecks.length) {
-    pdf.section("Contrôles factuels", "Ce qui a été vérifié automatiquement", 100);
+    pdf.section(tr("Contrôles factuels","Factual checks"), tr("Ce qui a été vérifié automatiquement","What was checked automatically"), 100);
     report.documentChecks.forEach((check) => {
       pdf.notice(
-        check.status === "attention" ? `À vérifier - ${check.label}` : check.status === "ok" ? `Contrôle conforme - ${check.label}` : check.label,
+        check.status === "attention" ? `${tr("À vérifier","Check needed")} - ${check.label}` : check.status === "ok" ? `${tr("Contrôle conforme","Check passed")} - ${check.label}` : check.label,
         check.detail,
         check.status === "attention" ? COLORS.coralPale : COLORS.pale
       );
@@ -459,41 +462,41 @@ export function generateReportPdf(report: ReportViewModel) {
   }
 
   if (report.categoryTotals.length) {
-    pdf.section("Répartition factuelle", "Comment le montant se répartit", 100);
+    pdf.section(tr("Répartition factuelle","Factual breakdown"), tr("Comment le montant se répartit","How the amount is composed"), 100);
     report.categoryTotals.forEach((item) => {
       const label = `${item.category}${item.percentage !== null ? ` - ${item.percentage} %` : ""}`;
-      pdf.amountRow(label, money(item.amount, report.preview.currency));
+      pdf.amountRow(label, money(item.amount, report.preview.currency, locale));
     });
-    pdf.paragraph("Cette répartition reprend uniquement les montants lisibles. Elle ne juge ni le niveau du tarif ni la nécessité des soins.", 10);
+    pdf.paragraph(tr("Cette répartition reprend uniquement les montants lisibles. Elle ne juge ni le niveau du tarif ni la nécessité des soins.","This breakdown uses only readable amounts. It does not judge fees or the necessity of care."), 10);
   }
 
   if (report.comparison) {
-    pdf.section("Version révisée", "Ce qui a changé depuis le document précédent", 100);
-    if (report.comparison.totalDelta !== null) pdf.paragraph(`Écart total : ${report.comparison.totalDelta > 0 ? "+" : ""}${money(report.comparison.totalDelta, report.preview.currency)}.`, 8);
-    report.comparison.added.forEach((item) => pdf.bullet(`Ligne ajoutée : ${item}`));
-    report.comparison.removed.forEach((item) => pdf.bullet(`Ligne retirée : ${item}`, COLORS.muted));
-    report.comparison.changed.forEach((item) => pdf.bullet(`${item.label} : ${money(item.before, report.preview.currency)} -> ${money(item.after, report.preview.currency)}`));
-    pdf.paragraph(`${report.comparison.resolvedClarifications} point(s) semblent désormais précisés. ${report.comparison.remainingClarifications} restent à confirmer.`, 10);
+    pdf.section(tr("Version révisée","Revised version"), tr("Ce qui a changé depuis le document précédent","What changed since the previous document"), 100);
+    if (report.comparison.totalDelta !== null) pdf.paragraph(`${tr("Écart total :","Total difference:")} ${report.comparison.totalDelta > 0 ? "+" : ""}${money(report.comparison.totalDelta, report.preview.currency, locale)}.`, 8);
+    report.comparison.added.forEach((item) => pdf.bullet(`${tr("Ligne ajoutée :","Added item:")} ${item}`));
+    report.comparison.removed.forEach((item) => pdf.bullet(`${tr("Ligne retirée :","Removed item:")} ${item}`, COLORS.muted));
+    report.comparison.changed.forEach((item) => pdf.bullet(`${item.label} : ${money(item.before, report.preview.currency, locale)} -> ${money(item.after, report.preview.currency, locale)}`));
+    pdf.paragraph(locale === "en" ? `${report.comparison.resolvedClarifications} point(s) appear clarified. ${report.comparison.remainingClarifications} remain to be confirmed.` : `${report.comparison.resolvedClarifications} point(s) semblent désormais précisés. ${report.comparison.remainingClarifications} restent à confirmer.`, 10);
   }
 
-  pdf.section("Conclusion", "Ce que l’on peut retenir du document", 100);
+  pdf.section("Conclusion", tr("Ce que l’on peut retenir du document","What the document tells you"), 100);
   pdf.paragraph(report.conclusion, 16);
-  pdf.label("Ce qui reste à confirmer");
+  pdf.label(tr("Ce qui reste à confirmer","What still needs clarification"));
   if (report.toConfirm.length) report.toConfirm.forEach((item) => pdf.bullet(item, COLORS.body));
-  else pdf.paragraph("Aucun point de clarification majeur n’a été relevé dans les informations lisibles.");
+  else pdf.paragraph(tr("Aucun point de clarification majeur n’a été relevé dans les informations lisibles.","No major point requiring clarification was detected in the readable information."));
 
-  pdf.section("Préparer l’échange", "Questions à garder sous la main", 100);
+  pdf.section(tr("Préparer l’échange","Prepare your conversation"), tr("Questions à garder sous la main","Questions to keep on hand"), 100);
   report.preview.questions.forEach((question, index) => pdf.bullet(`${index + 1}. ${question}`));
   if (report.emailBody) {
     pdf.spacer(8);
-    pdf.label("E-mail prêt à envoyer");
-    if (report.emailSubject) pdf.write(`Objet : ${report.emailSubject}`, { font: "bold", gapAfter: 7 });
+    pdf.label(tr("E-mail prêt à envoyer","Ready-to-send email"));
+    if (report.emailSubject) pdf.write(`${tr("Objet :","Subject:")} ${report.emailSubject}`, { font: "bold", gapAfter: 7 });
     pdf.paragraph(report.emailBody, 12);
   }
 
   pdf.notice(
-    "Limites et confidentialité",
-    "DevisVéto explique le contenu du document fourni. Ce rapport ne constitue pas un diagnostic, ne juge pas la nécessité des soins et ne remplace pas les explications de la clinique vétérinaire. Les éléments indiqués comme étant à confirmer n’ont pas pu être établis à partir du document seul. Le PDF est privé et généré depuis la version la plus récente du rapport."
+    tr("Limites et confidentialité","Limitations and privacy"),
+    tr("DevisVéto explique le contenu du document fourni. Ce rapport ne constitue pas un diagnostic, ne juge pas la nécessité des soins et ne remplace pas les explications de la clinique vétérinaire. Les éléments indiqués comme étant à confirmer n’ont pas pu être établis à partir du document seul. Le PDF est privé et généré depuis la version la plus récente du rapport.","DevisVeto explains the supplied document. This report is not a diagnosis, does not assess medical necessity and does not replace your veterinarian. Items marked for clarification cannot be established from the document alone. The PDF is private and generated from the latest report version.")
   );
   return buildPdfObjects(pdf.finish());
 }
