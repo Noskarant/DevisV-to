@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { sendDataDeletionConfirmedEmail } from "@/lib/email/send";
 import { redirect } from "next/navigation";
 
-export async function deleteMyDataAction() {
+export async function deleteMyDataAction(formData?: FormData) {
   const user = await requireUser();
   const supabase = await createClient();
 
@@ -31,8 +31,8 @@ export async function deleteMyDataAction() {
   await supabase.from("pets").delete().eq("user_id", user.id);
 
   if (user.email) {
-    await sendDataDeletionConfirmedEmail(user.email);
+    await sendDataDeletionConfirmedEmail(user.email, formData?.get("locale") === "en" ? "en" : "fr");
   }
 
-  redirect("/dashboard");
+  redirect(formData?.get("locale") === "en" ? "/en/account" : "/dashboard");
 }
