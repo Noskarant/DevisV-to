@@ -7,6 +7,7 @@ import { getStripe, getStripePriceId, PRODUCT_PRICES } from "@/lib/stripe/server
 const checkoutSchema = z.object({
   token: z.string().trim().min(1),
   plan: z.enum(["single", "monthly", "credit"]).default("single"),
+  locale: z.enum(["fr","en"]).default("fr"),
 });
 
 export async function POST(request: Request) {
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Choix de paiement invalide." }, { status: 400 });
     }
 
-    const { token, plan } = parsed.data;
+    const { token, plan, locale } = parsed.data;
     const caseId = await resolveCaseIdByPublicToken(token);
     if (!caseId) return NextResponse.json({ error: "APERÇU_INTROUVABLE" }, { status: 404 });
 
@@ -145,9 +146,11 @@ export async function POST(request: Request) {
       payment_id: payment.id,
       product_type: plan,
       public_token: token,
+      locale,
     };
     const session = await stripe.checkout.sessions.create({
       mode: monthly ? "subscription" : "payment",
+      locale,
       client_reference_id: caseId,
       customer_email: profile?.email || undefined,
       allow_promotion_codes: false,
