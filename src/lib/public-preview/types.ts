@@ -32,6 +32,7 @@ export const previewLineSchema = z.object({
 });
 
 export const previewSchema = z.object({
+  locale: z.enum(["fr", "en"]).optional(),
   intervention: z.string().min(1),
   total_amount: z.number().nullable().default(null),
   currency: z.string().default("EUR"),
