@@ -321,7 +321,7 @@ export function PublicWizard({ initialPet = null, locale = "fr" }: { initialPet?
           {primaryLabel}
         </button>
       </div>
-      <p className="mt-4 text-center text-xs leading-5 text-[#879a95]">{tr("Aperçu gratuit · Rapport complet : 8,90 € · DevisVéto Plus : 6,90 €/mois","Free preview · Full report: €8.90 · DevisVéto Plus: €6.90/month")}</p>
+      <p className="mt-4 text-center text-xs leading-5 text-[#879a95]">{tr("Aperçu gratuit · Rapport complet : 8,90 € · DevisVéto Plus : 6,90 €/mois","Free preview · Full report: $8.90 · DevisVéto Plus: $6.90/month")}</p>
     </div>
   );
 }
