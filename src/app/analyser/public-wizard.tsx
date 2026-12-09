@@ -13,8 +13,8 @@ type InitialPet = {
   email?: string | null;
 };
 
-const steps = ["Le document", "Votre animal", "Votre email"];
-const processingLabels = [
+const frenchSteps = ["Le document", "Votre animal", "Votre email"];
+const frenchProcessingLabels = [
   "Lecture du document",
   "Repérage des lignes",
   "Explication des termes",
@@ -36,7 +36,10 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
 }
 
-export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | null }) {
+export function PublicWizard({ initialPet = null, locale = "fr" }: { initialPet?: InitialPet | null; locale?: "fr" | "en" }) {
+  const tr = (fr: string, en: string) => locale === "en" ? en : fr;
+  const steps = locale === "en" ? ["Document", "Your pet", "Your email"] : frenchSteps;
+  const processingLabels = locale === "en" ? ["Reading the document", "Identifying line items", "Explaining terms", "Preparing your questions", "Building your preview"] : frenchProcessingLabels;
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(0);
@@ -59,7 +62,7 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
     setError(null);
     if (!selected) return;
     if (selected.size > 10 * 1024 * 1024) {
-      setError("Choisissez un document de moins de 10 Mo.");
+      setError(tr("Choisissez un document de moins de 10 Mo.","Choose a document under 10 MB."));
       return;
     }
     setFile(selected);
@@ -68,11 +71,11 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
   function nextStep() {
     setError(null);
     if (step === 0 && !file) {
-      setError("Ajoutez le devis ou la facture pour continuer.");
+      setError(tr("Ajoutez le devis ou la facture pour continuer.","Add the estimate or invoice to continue."));
       return;
     }
     if (step === 1 && !petName.trim()) {
-      setError("Indiquez le nom de votre animal.");
+      setError(tr("Indiquez le nom de votre animal.","Enter your pet's name."));
       return;
     }
     setStep((current) => Math.min(current + 1, 2));
@@ -82,11 +85,11 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
     setError(null);
     if (!file || !petName.trim()) return;
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError("Saisissez une adresse email valide.");
+      setError(tr("Saisissez une adresse email valide.","Enter a valid email address."));
       return;
     }
     if (!consent) {
-      setError("Autorisez la lecture du document pour créer votre aperçu.");
+      setError(tr("Autorisez la lecture du document pour créer votre aperçu.","Consent to document processing to create your preview."));
       return;
     }
 
@@ -99,6 +102,7 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("locale", locale);
       formData.append("email", email.trim());
       formData.append("pet_name", petName.trim());
       formData.append("species", species);
@@ -113,13 +117,13 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
 
       const response = await fetch("/api/public/analyse", { method: "POST", body: formData });
       const payload = (await response.json()) as { url?: string; error?: string };
-      if (!response.ok || !payload.url) throw new Error(payload.error || "Votre aperçu n’a pas pu être préparé.");
+      if (!response.ok || !payload.url) throw new Error(payload.error || tr("Votre aperçu n’a pas pu être préparé.","Your preview could not be prepared."));
       window.clearInterval(timer);
       router.push(payload.url);
     } catch (caught) {
       window.clearInterval(timer);
       setProcessing(false);
-      setError(caught instanceof Error ? caught.message : "Une erreur est survenue. Réessayez dans quelques instants.");
+      setError(caught instanceof Error ? caught.message : tr("Une erreur est survenue. Réessayez dans quelques instants.","An error occurred. Please try again shortly."));
     }
   }
 
@@ -130,9 +134,9 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
           <div className="absolute inset-0 animate-ping rounded-full border border-[#83b9aa]/40" />
           <FileIcon />
         </div>
-        <p className="mt-8 text-xs font-semibold uppercase text-[#5d8179]">Nous lisons votre document</p>
+        <p className="mt-8 text-xs font-semibold uppercase text-[#5d8179]">{tr("Nous lisons votre document","Reading your document")}</p>
         <h2 className="mt-3 font-serif text-3xl text-[#123f38] sm:text-4xl">
-          Nous préparons les premières explications pour {petName}.
+          {tr("Nous préparons les premières explications pour", "We are preparing the first explanations for")} {petName}.
         </h2>
         <p className="mt-4 max-w-md text-sm leading-6 text-[#6c837d]">
           Lorsqu’une ligne n’est pas claire, nous vous le signalons au lieu de l’interpréter.
@@ -165,20 +169,20 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
   }
 
   const primaryLabel = step === 0
-    ? "Utiliser ce document"
+    ? tr("Utiliser ce document","Use this document")
     : step === 1
-      ? "Continuer"
-      : "Afficher mon aperçu gratuit";
+      ? tr("Continuer","Continue")
+      : tr("Afficher mon aperçu gratuit","Show my free preview");
 
   return (
     <div>
       {initialPet && (
         <div className="mb-7 flex items-center justify-between gap-4 rounded-2xl border border-[#bcd8ce] bg-[#edf7f3] px-4 py-3.5">
           <div>
-            <p className="text-[10px] font-semibold uppercase text-[#5d8179]">Ajouté à la fiche de</p>
+            <p className="text-[10px] font-semibold uppercase text-[#5d8179]">{tr("Ajouté à la fiche de","Adding to the record for")}</p>
             <p className="mt-1 text-sm font-semibold text-[#174f46]">{initialPet.name}</p>
           </div>
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#397268]">Fiche sélectionnée</span>
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#397268]">{tr("Fiche sélectionnée","Pet selected")}</span>
         </div>
       )}
 
@@ -201,9 +205,9 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
       <div className="mt-9">
         {step === 0 && (
           <section>
-            <p className="text-xs font-semibold uppercase text-[#5d8179]">Étape 1 sur 3</p>
-            <h2 className="mt-2 font-serif text-3xl text-[#123f38] sm:text-4xl">Ajoutez le document reçu de la clinique.</h2>
-            <p className="mt-3 text-sm leading-6 text-[#6c837d]">Un PDF ou une photo nette conviennent tous les deux.</p>
+            <p className="text-xs font-semibold uppercase text-[#5d8179]">{tr("Étape 1 sur 3","Step 1 of 3")}</p>
+            <h2 className="mt-2 font-serif text-3xl text-[#123f38] sm:text-4xl">{tr("Ajoutez le document reçu de la clinique.","Add the document from your vet.")}</h2>
+            <p className="mt-3 text-sm leading-6 text-[#6c837d]">{tr("Un PDF ou une photo nette conviennent tous les deux.","Use a PDF or a clear photo.")}</p>
 
             <input ref={inputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,application/pdf,image/jpeg,image/png,image/heic" className="hidden" onChange={(event) => selectFile(event.target.files?.[0])} />
             <button
@@ -217,8 +221,8 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
               className="mt-7 flex w-full flex-col items-center justify-center rounded-[24px] border-2 border-dashed border-[#b9d4ca] bg-[#f5faf8] px-6 py-12 text-center transition hover:border-[#72a998] hover:bg-[#eff8f4]"
             >
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#0c5b50] shadow-sm"><FileIcon /></span>
-              <span className="mt-4 text-base font-semibold text-[#174f46]">{file ? "Choisir un autre fichier" : "Choisir un fichier"}</span>
-              <span className="mt-1 text-xs text-[#78908a]">ou déposez-le ici · PDF ou photo · 10 Mo maximum</span>
+              <span className="mt-4 text-base font-semibold text-[#174f46]">{file ? tr("Choisir un autre fichier","Choose another file") : tr("Choisir un fichier","Choose a file")}</span>
+              <span className="mt-1 text-xs text-[#78908a]">{tr("ou déposez-le ici · PDF ou photo · 10 Mo maximum","or drop it here · PDF or photo · 10 MB maximum")}</span>
             </button>
 
             {file && (
@@ -227,47 +231,47 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
                   <p className="truncate text-sm font-semibold text-[#244f47]">{file.name}</p>
                   <p className="mt-0.5 text-xs text-[#829791]">{formatFileSize(file.size)}</p>
                 </div>
-                <span className="ml-3 rounded-full bg-[#e6f3ee] px-3 py-1 text-xs font-semibold text-[#397268]">Document ajouté</span>
+                <span className="ml-3 rounded-full bg-[#e6f3ee] px-3 py-1 text-xs font-semibold text-[#397268]">{tr("Document ajouté","Document added")}</span>
               </div>
             )}
-            <p className="mt-4 text-center text-xs leading-5 text-[#879a95]">Votre document reste privé. Les noms et coordonnées sont retirés avant l’analyse textuelle.</p>
+            <p className="mt-4 text-center text-xs leading-5 text-[#879a95]">{tr("Votre document reste privé. Les noms et coordonnées sont retirés avant l’analyse textuelle.","Your document is private. Detectable names and contact details are removed before text analysis.")}</p>
           </section>
         )}
 
         {step === 1 && (
           <section>
-            <p className="text-xs font-semibold uppercase text-[#5d8179]">Étape 2 sur 3</p>
-            <h2 className="mt-2 font-serif text-3xl text-[#123f38] sm:text-4xl">Comment s’appelle votre animal ?</h2>
-            <p className="mt-3 text-sm leading-6 text-[#6c837d]">Son nom nous permet de personnaliser l’aperçu. Tout le reste est facultatif.</p>
+            <p className="text-xs font-semibold uppercase text-[#5d8179]">{tr("Étape 2 sur 3","Step 2 of 3")}</p>
+            <h2 className="mt-2 font-serif text-3xl text-[#123f38] sm:text-4xl">{tr("Comment s’appelle votre animal ?","What is your pet's name?")}</h2>
+            <p className="mt-3 text-sm leading-6 text-[#6c837d]">{tr("Son nom nous permet de personnaliser l’aperçu. Tout le reste est facultatif.","We use the name to personalise your preview. The other details are optional.")}</p>
 
             <div className="mt-7 grid gap-4 sm:grid-cols-2">
               <label className="sm:col-span-2">
-                <span className="text-sm font-semibold text-[#315f57]">Nom de votre animal</span>
-                <input value={petName} onChange={(event) => setPetName(event.target.value)} readOnly={Boolean(initialPet)} placeholder="Ex. Nala" className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none transition focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea] read-only:bg-[#f2f6f4]" />
+                <span className="text-sm font-semibold text-[#315f57]">{tr("Nom de votre animal","Your pet's name")}</span>
+                <input value={petName} onChange={(event) => setPetName(event.target.value)} readOnly={Boolean(initialPet)} placeholder={tr("Ex. Nala","e.g. Nala")} className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none transition focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea] read-only:bg-[#f2f6f4]" />
               </label>
               <label>
-                <span className="text-sm font-semibold text-[#315f57]">Espèce</span>
+                <span className="text-sm font-semibold text-[#315f57]">{tr("Espèce","Species")}</span>
                 <select value={species} onChange={(event) => setSpecies(event.target.value as Species)} disabled={Boolean(initialPet)} className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea] disabled:bg-[#f2f6f4]">
-                  <option value="chien">Chien</option><option value="chat">Chat</option><option value="autre">Autre</option>
+                  <option value="chien">{tr("Chien","Dog")}</option><option value="chat">{tr("Chat","Cat")}</option><option value="autre">{tr("Autre","Other")}</option>
                 </select>
               </label>
               <label>
-                <span className="text-sm font-semibold text-[#315f57]">Type de document</span>
+                <span className="text-sm font-semibold text-[#315f57]">{tr("Type de document","Document type")}</span>
                 <select value={documentType} onChange={(event) => setDocumentType(event.target.value as DocumentType)} className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea]">
-                  <option value="devis">Devis</option><option value="facture">Facture</option>
+                  <option value="devis">{tr("Devis","Estimate")}</option><option value="facture">{tr("Facture","Invoice")}</option>
                 </select>
               </label>
               <label className="sm:col-span-2">
-                <span className="text-sm font-semibold text-[#315f57]">Ce que la clinique vous a déjà expliqué <span className="font-normal text-[#8a9e99]">(facultatif)</span></span>
-                <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder="Ex. intervention prévue la semaine prochaine, avec anesthésie et surveillance…" className="mt-2 w-full resize-none rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea]" />
+                <span className="text-sm font-semibold text-[#315f57]">{tr("Ce que la clinique vous a déjà expliqué","What the clinic has already explained")} <span className="font-normal text-[#8a9e99]">{tr("(facultatif)","(optional)")}</span></span>
+                <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder={tr("Ex. intervention prévue la semaine prochaine, avec anesthésie et surveillance…","e.g. Surgery planned next week with anaesthesia and monitoring…")} className="mt-2 w-full resize-none rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea]" />
               </label>
               <label className="sm:col-span-2">
-                <span className="text-sm font-semibold text-[#315f57]">La question qui vous reste <span className="font-normal text-[#8a9e99]">(facultatif)</span></span>
-                <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ex. À quoi correspond exactement la ligne « anesthésie » ?" className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea]" />
+                <span className="text-sm font-semibold text-[#315f57]">{tr("La question qui vous reste","Your remaining question")} <span className="font-normal text-[#8a9e99]">{tr("(facultatif)","(optional)")}</span></span>
+                <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={tr("Ex. À quoi correspond exactement la ligne « anesthésie » ?","e.g. What exactly does the anaesthesia charge cover?")} className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea]" />
               </label>
               <label className="sm:col-span-2 flex items-start gap-3 rounded-2xl bg-[#fff8f4] px-4 py-3.5 text-sm text-[#715247]">
                 <input type="checkbox" checked={emergency} onChange={(event) => setEmergency(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#c9684f]" />
-                <span><strong>La situation vous semble urgente ?</strong> DevisVéto ne peut pas l’évaluer. Contactez directement une clinique et ne retardez pas les soins.</span>
+                <span><strong>{tr("La situation vous semble urgente ?","Does the situation seem urgent?")}</strong>{tr(" DevisVéto ne peut pas l’évaluer. Contactez directement une clinique et ne retardez pas les soins."," DevisVéto cannot assess urgency. Contact a clinic directly and do not delay care.")}</span>
               </label>
             </div>
           </section>
@@ -275,30 +279,30 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
 
         {step === 2 && (
           <section>
-            <p className="text-xs font-semibold uppercase text-[#5d8179]">Étape 3 sur 3</p>
-            <h2 className="mt-2 font-serif text-3xl text-[#123f38] sm:text-4xl">Où pouvons-nous vous envoyer le lien ?</h2>
-            <p className="mt-3 text-sm leading-6 text-[#6c837d]">L’aperçu s’affichera ici. Vous recevrez aussi un lien par email pour le retrouver plus tard.</p>
+            <p className="text-xs font-semibold uppercase text-[#5d8179]">{tr("Étape 3 sur 3","Step 3 of 3")}</p>
+            <h2 className="mt-2 font-serif text-3xl text-[#123f38] sm:text-4xl">{tr("Où pouvons-nous vous envoyer le lien ?","Where should we send your link?")}</h2>
+            <p className="mt-3 text-sm leading-6 text-[#6c837d]">{tr("L’aperçu s’affichera ici. Vous recevrez aussi un lien par email pour le retrouver plus tard.","Your preview will appear here. We will also email a link so you can access it later.")}</p>
 
             <label className="mt-7 block">
-              <span className="text-sm font-semibold text-[#315f57]">Adresse email</span>
-              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} readOnly={Boolean(initialPet?.email)} placeholder="vous@exemple.fr" className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea] read-only:bg-[#f2f6f4]" />
+              <span className="text-sm font-semibold text-[#315f57]">{tr("Adresse email","Email address")}</span>
+              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} readOnly={Boolean(initialPet?.email)} placeholder={tr("vous@exemple.fr","you@example.com")} className="mt-2 w-full rounded-2xl border border-[#ccdcd6] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#65a391] focus:ring-4 focus:ring-[#dff0ea] read-only:bg-[#f2f6f4]" />
             </label>
 
             <div className="mt-5 space-y-3 text-sm leading-6 text-[#5d7771]">
               <label className="flex items-start gap-3 rounded-2xl border border-[#bcd8ce] bg-[#f5faf8] px-4 py-3.5">
                 <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-[#0c5b50]" />
-                <span>J’autorise DevisVéto à lire ce document pour préparer l’aperçu et le rapport <strong>(obligatoire)</strong>.</span>
+                <span>{tr("J’autorise DevisVéto à lire ce document pour préparer l’aperçu et le rapport","I authorise DevisVéto to read this document to prepare the preview and report")} <strong>{tr("(obligatoire)","(required)")}</strong>.</span>
               </label>
               <details className="rounded-2xl border border-[#e2eae7] px-4 py-3.5">
-                <summary className="cursor-pointer font-semibold text-[#45665f]">Utiliser des informations anonymisées pour améliorer DevisVéto <span className="font-normal text-[#8a9e99]">(facultatif)</span></summary>
+                <summary className="cursor-pointer font-semibold text-[#45665f]">{tr("Utiliser des informations anonymisées pour améliorer DevisVéto","Use anonymised information to improve DevisVéto")} <span className="font-normal text-[#8a9e99]">{tr("(facultatif)","(optional)")}</span></summary>
                 <div className="mt-4 space-y-3">
                   <label className="flex items-start gap-3">
                     <input type="checkbox" checked={statisticsConsent} onChange={(event) => setStatisticsConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-[#0c5b50]" />
-                    <span>J’autorise l’utilisation d’informations anonymisées pour améliorer le service.</span>
+                    <span>{tr("J’autorise l’utilisation d’informations anonymisées pour améliorer le service.","I consent to anonymised information being used to improve the service.")}</span>
                   </label>
                   <label className="flex items-start gap-3">
                     <input type="checkbox" checked={contentConsent} onChange={(event) => setContentConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-[#0c5b50]" />
-                    <span>J’autorise l’utilisation anonymisée de ce cas dans du contenu pédagogique.</span>
+                    <span>{tr("J’autorise l’utilisation anonymisée de ce cas dans du contenu pédagogique.","I consent to anonymised use of this case in educational material.")}</span>
                   </label>
                 </div>
               </details>
@@ -311,13 +315,13 @@ export function PublicWizard({ initialPet = null }: { initialPet?: InitialPet | 
 
       <div className="mt-8 flex items-center gap-3">
         {step > 0 && (
-          <button type="button" onClick={() => { setError(null); setStep((current) => current - 1); }} className="rounded-full border border-[#cddbd6] px-5 py-3 text-sm font-semibold text-[#45665f] hover:bg-[#f1f6f4]">Retour</button>
+          <button type="button" onClick={() => { setError(null); setStep((current) => current - 1); }} className="rounded-full border border-[#cddbd6] px-5 py-3 text-sm font-semibold text-[#45665f] hover:bg-[#f1f6f4]">{tr("Retour","Back")}</button>
         )}
         <button type="button" onClick={step === 2 ? submit : nextStep} className="flex-1 rounded-full bg-[#0c5b50] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(12,91,80,0.2)] transition hover:-translate-y-0.5 hover:bg-[#084d44]">
           {primaryLabel}
         </button>
       </div>
-      <p className="mt-4 text-center text-xs leading-5 text-[#879a95]">Aperçu gratuit · Rapport complet : 8,90 € · DevisVéto Plus : 6,90 €/mois</p>
+      <p className="mt-4 text-center text-xs leading-5 text-[#879a95]">{tr("Aperçu gratuit · Rapport complet : 8,90 € · DevisVéto Plus : 6,90 €/mois","Free preview · Full report: €8.90 · DevisVéto Plus: €6.90/month")}</p>
     </div>
   );
 }
