@@ -1,3 +1,5 @@
+import { expandedGuides } from "./expanded-guides";
+
 export type GuideSource = {
   label: string;
   href: string;
@@ -758,6 +760,16 @@ export const guides: SeoGuide[] = [
     updatedAt,
   },
 ];
+
+// The original editorial guides retain their URLs and publication dates.
+const originalGuides = [...guides];
+guides.push(...expandedGuides);
+
+// Connect the established guides to their most relevant new topics.
+for (const guide of originalGuides) {
+  const relevant = expandedGuides.filter((expanded) => expanded.relatedSlugs[0] === guide.slug);
+  guide.relatedSlugs = [...new Set([...guide.relatedSlugs, ...relevant.slice(0, 4).map((expanded) => expanded.slug)])];
+}
 
 export const guidesBySlug = new Map(guides.map((guide) => [guide.slug, guide]));
 
