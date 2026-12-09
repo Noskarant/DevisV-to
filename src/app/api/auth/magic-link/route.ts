@@ -5,6 +5,7 @@ import { sendMagicLinkEmail } from "@/lib/email/send";
 
 const inputSchema = z.object({
   email: z.string().trim().email().max(254),
+  locale: z.enum(["fr","en"]).default("fr"),
 });
 
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -59,6 +60,8 @@ function actionLinkFromGenerateLink(data: unknown) {
 }
 
 export async function POST(request: NextRequest) {
+  let locale: "fr" | "en" = "fr";
+  const tr = (fr:string,en:string) => locale === "en" ? en : fr;
   try {
     let body: unknown;
     try {
@@ -72,10 +75,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Adresse e-mail invalide." }, { status: 400 });
     }
 
+    locale = parsed.data.locale;
     const email = parsed.data.email.toLowerCase();
     if (isRateLimited(rateLimitKey(request, email))) {
       return NextResponse.json(
-        { error: "Un lien vient déjà d’être demandé. Patientez quelques minutes avant de réessayer." },
+        { error: tr("Un lien vient déjà d’être demandé. Patientez quelques minutes avant de réessayer.","A link was requested recently. Please try again in a few minutes.") },
         { status: 429 }
       );
     }
@@ -93,7 +97,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error("[MAGIC_LINK_GENERATE]", error.message);
       return NextResponse.json(
-        { error: "Le lien n’a pas pu être préparé. Réessayez dans quelques instants." },
+        { error: tr("Le lien n’a pas pu être préparé. Réessayez dans quelques instants.","The sign-in link could not be created. Please try again shortly.") },
         { status: 500 }
       );
     }
@@ -102,17 +106,17 @@ export async function POST(request: NextRequest) {
     if (!actionLink) {
       console.error("[MAGIC_LINK_GENERATE] missing action link");
       return NextResponse.json(
-        { error: "Le lien n’a pas pu être préparé. Réessayez dans quelques instants." },
+        { error: tr("Le lien n’a pas pu être préparé. Réessayez dans quelques instants.","The sign-in link could not be created. Please try again shortly.") },
         { status: 500 }
       );
     }
 
-    await sendMagicLinkEmail(email, actionLink);
+    await sendMagicLinkEmail(email, actionLink, locale);
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[MAGIC_LINK_SEND]", error instanceof Error ? error.message : "unknown");
     return NextResponse.json(
-      { error: "Le lien n’a pas pu être envoyé. Réessayez dans quelques instants." },
+      { error: tr("Le lien n’a pas pu être envoyé. Réessayez dans quelques instants.","The sign-in link could not be sent. Please try again shortly.") },
       { status: 500 }
     );
   }
