@@ -129,7 +129,7 @@ export async function createPetAction(formData: FormData) {
         pet_id: pet.id,
         weight_kg: parsed.data.weight_kg,
         recorded_at: new Date().toISOString().slice(0, 10),
-        notes: "Poids renseigné à la création du dossier",
+        notes: formData.get("locale") === "en" ? "Initial recorded weight" : "Poids renseigné à la création du dossier",
       });
     }
   } catch (caught) {
@@ -137,7 +137,7 @@ export async function createPetAction(formData: FormData) {
     throw caught;
   }
 
-  redirect(`/dashboard/animaux/${pet.id}`);
+  redirect(formData.get("locale") === "en" ? `/en/account/pets/${pet.id}` : `/dashboard/animaux/${pet.id}`);
 }
 
 export async function updatePetAction(formData: FormData) {
@@ -184,6 +184,8 @@ export async function updatePetAction(formData: FormData) {
 
   revalidatePath(`/dashboard/animaux/${petId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/en/account");
+  revalidatePath(`/en/account/pets/${petId}`);
 }
 
 export async function addWeightAction(formData: FormData) {
@@ -220,6 +222,8 @@ export async function addWeightAction(formData: FormData) {
 
   revalidatePath(`/dashboard/animaux/${petId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/en/account");
+  revalidatePath(`/en/account/pets/${petId}`);
 }
 
 export async function addReminderAction(formData: FormData) {
@@ -249,6 +253,8 @@ export async function addReminderAction(formData: FormData) {
 
   revalidatePath(`/dashboard/animaux/${petId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/en/account");
+  revalidatePath(`/en/account/pets/${petId}`);
 }
 
 export async function completeReminderAction(formData: FormData) {
@@ -266,6 +272,8 @@ export async function completeReminderAction(formData: FormData) {
 
   revalidatePath(`/dashboard/animaux/${petId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/en/account");
+  revalidatePath(`/en/account/pets/${petId}`);
 }
 
 export async function archivePetAction(formData: FormData) {
@@ -280,5 +288,5 @@ export async function archivePetAction(formData: FormData) {
     .eq("id", petId)
     .eq("user_id", user.id);
 
-  redirect("/dashboard");
+  redirect(formData.get("locale") === "en" ? "/en/account" : "/dashboard");
 }
