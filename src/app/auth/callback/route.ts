@@ -4,7 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  const locale = searchParams.get("locale") === "en" || request.cookies.get("devis_locale")?.value === "en" ? "en" : "fr";
+  const requested = searchParams.get("next");
+  const next = requested && /^\/(?:en\/account|dashboard)(?:\/|$)/.test(requested) && !requested.includes("\\") ? requested : locale === "en" ? "/en/account" : "/dashboard";
 
   if (code) {
     const supabase = await createClient();
@@ -14,5 +16,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/connexion?error=lien_invalide`);
+  return NextResponse.redirect(`${origin}${locale === "en" ? "/en/login" : "/connexion"}?error=lien_invalide`);
 }
