@@ -42,6 +42,7 @@ function ArrowIcon() {
 }
 
 export default function GuidesHubPage() {
+  const groups = Array.from(new Set(guides.map((guide) => guide.eyebrow))).map((category) => [category, guides.filter((guide) => guide.eyebrow === category)] as const);
   const itemListJsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -106,20 +107,34 @@ export default function GuidesHubPage() {
       </section>
 
       <section className="px-5 pb-20 sm:px-8">
-        <div className="mx-auto grid max-w-7xl gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {guides.map((guide, index) => (
-            <article key={guide.slug} className="group flex min-h-[310px] flex-col rounded-[28px] border border-[#dce7e2] bg-white p-7 shadow-[0_14px_42px_rgba(31,78,67,0.05)] transition hover:-translate-y-1 hover:border-[#b9d1c9] hover:shadow-[0_22px_60px_rgba(31,78,67,0.09)]">
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-xs font-bold uppercase tracking-[0.08em] text-[#5d8179]">{guide.eyebrow}</span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#edf6f2] text-sm font-bold text-[#0c5b50]">{String(index + 1).padStart(2, "0")}</span>
-              </div>
-              <h2 className="mt-6 font-serif text-3xl leading-tight text-[#123f38]">{guide.title}</h2>
-              <p className="mt-4 line-clamp-4 text-sm leading-7 text-[#58756e]">{guide.description}</p>
-              <Link href={`/guides/${guide.slug}`} className="mt-auto inline-flex items-center gap-2 pt-7 text-sm font-bold text-[#0c5b50] group-hover:text-[#084d44]">
-                Lire le guide <ArrowIcon />
-              </Link>
-            </article>
-          ))}
+        <div className="mx-auto max-w-7xl">
+          <nav aria-label="Thèmes des guides" className="mb-10 flex flex-wrap gap-2">
+            {groups.map(([category], index) => (
+              <a key={category} href={`#theme-${index}`} className="rounded-full border border-[#cddfd8] bg-white px-4 py-2 text-sm font-semibold text-[#0c5b50] hover:bg-[#edf6f2]">
+                {category}
+              </a>
+            ))}
+          </nav>
+          <div className="space-y-12">
+            {groups.map(([category, items], index) => (
+              <section key={category} id={`theme-${index}`} className="scroll-mt-24">
+                <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="font-serif text-3xl text-[#123f38] sm:text-4xl">{category}</h2>
+                  <span className="text-sm font-semibold text-[#58756e]">{items.length} guides</span>
+                </div>
+                <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {items.map((guide) => (
+                    <li key={guide.slug} className="rounded-2xl border border-[#dce7e2] bg-white p-5 shadow-sm">
+                      <Link href={`/guides/${guide.slug}`} className="block font-bold leading-6 text-[#0c5b50] hover:underline">
+                        {guide.title}
+                      </Link>
+                      <p className="mt-2 line-clamp-3 text-sm leading-6 text-[#58756e]">{guide.description}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       </section>
 
