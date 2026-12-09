@@ -46,6 +46,9 @@ function applyDirectRedactions(state: AnonymizationResult, petName?: string) {
     "[TÉLÉPHONE]",
     "phone"
   );
+  replaceTracked(state, /(?:\+44\s?(?:\(0\)\s?)?\d(?:[ .()-]?\d){8,10}|\b0[1-9]\d{2,3}[ .-]\d{3,4}[ .-]\d{3,4}|(?:\+1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b)/g, "[PHONE]", "phone");
+  replaceTracked(state, /\b(?:invoice|quote|estimate|account|client|patient|case)\s*(?:no\.?|number|#|id|ref(?:erence)?)\s*[:#-]?\s*[A-Z0-9/_-]{3,}\b/giu, "[REFERENCE]", "reference");
+  replaceTracked(state, /\b(?:GB|IE|DE|ES|IT|NL|BE|CH)\d{2}(?:[ A-Z0-9]{4}){3,7}\b/giu, "[IBAN]", "banking");
   replaceTracked(state, /\bFR\d{2}(?:[ A-Z0-9]{4}){5,7}\b/giu, "[IBAN]", "banking");
   replaceTracked(state, /\b(?:siret|siren)\s*[:#-]?\s*\d(?:[ .]?\d){8,13}\b/giu, "[IDENTIFIANT_ENTREPRISE]", "company_id");
   replaceTracked(state, /\b(?:n°|no|numéro)?\s*(?:devis|facture|client|dossier)\s*[:#-]?\s*[A-Z0-9/_-]{3,}\b/giu, "[RÉFÉRENCE]", "reference");
@@ -62,7 +65,7 @@ function createState(text: string): AnonymizationResult {
 
 function looksLikeBillableService(line: string) {
   const hasAmount = /(?:€|eur|chf|usd|gbp|\$|£)|\d{1,6}[,.]\d{2}/i.test(line);
-  const hasServiceWord = /(consult|anesth|chirurg|radio|échograph|analyse|bilan|médicament|injection|hospital|soin|examen|surveillance|vacc|castr|stéril|pansement|prélèvement|laboratoire)/i.test(line);
+  const hasServiceWord = /(consult|anesth|chirurg|radio|échograph|analyse|bilan|médicament|injection|hospital|soin|examen|surveillance|vacc|castr|stéril|pansement|prélèvement|laboratoire|surg|ultrasound|blood test|medication|hospital|treatment|exam|monitor|neuter|spay|dressing|laboratory)/i.test(line);
   return hasAmount && hasServiceWord;
 }
 
@@ -77,8 +80,8 @@ export function anonymizeDocumentText(text: string, petName?: string): Anonymiza
   applyDirectRedactions(state, petName);
 
   const lines = state.text.split(/\r?\n/);
-  const identityLine = /(?:clinique|cabinet|centre hospitalier|centre vétérinaire|docteur\b|\bdr\.?\s|raison sociale|adresse\b|téléphone\b|portable\b|courriel\b|e-mail\b|email\b|client\b|propriétaire\b|facturé à|coordonnées|identification du praticien)/i;
-  const labelledIdentity = /^\s*(?:nom|prénom|adresse|client|propriétaire|praticien|vétérinaire|docteur|téléphone|portable|email|courriel)\s*[:\-]/i;
+  const identityLine = /(?:clinique|cabinet|centre hospitalier|centre vétérinaire|docteur\b|\bdr\.?\s|raison sociale|adresse\b|téléphone\b|portable\b|courriel\b|e-mail\b|email\b|client\b|propriétaire\b|facturé à|coordonnées|identification du praticien|veterinary clinic|animal hospital|vet practice|\baddress\b|\bphone\b|\bowner\b|bill(?:ed)? to|\bpatient\b|\bpostcode\b|\bzip code\b)/i;
+  const labelledIdentity = /^\s*(?:nom|prénom|adresse|client|propriétaire|praticien|vétérinaire|docteur|téléphone|portable|email|courriel|name|first name|last name|address|owner|patient|phone|mobile|bill to|ship to|postcode|zip code|clinic|veterinarian)\s*[:\-]/i;
 
   state.text = lines
     .map((line, index) => {
