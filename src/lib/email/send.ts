@@ -77,7 +77,8 @@ export function sendWelcomeEmail(to: string) {
   });
 }
 
-export function sendMagicLinkEmail(to: string, loginUrl: string) {
+export function sendMagicLinkEmail(to: string, loginUrl: string, locale: "fr" | "en" = "fr") {
+  if (locale === "en") { const subject="Your secure DevisVéto sign-in link"; const text=`Use this link to sign in: ${loginUrl}. If you did not request it, ignore this email.`; return sendEmail({to,subject,text,react:createElement("div",null,createElement("h1",null,subject),createElement("p",null,"Use this private link to access your account."),createElement("a",{href:loginUrl},"Sign in securely"),createElement("p",null,"If you did not request this link, ignore this email."))}); }
   return sendEmail({ to, ...magicLinkEmail({ loginUrl }) });
 }
 
