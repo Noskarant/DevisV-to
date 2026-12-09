@@ -66,7 +66,7 @@ export function PurchaseOptions({
           disabled={loading !== null}
           className="mt-3 w-full rounded-full border border-[#cbdcd6] bg-white px-5 py-3 text-sm font-semibold text-[#45665f] hover:bg-[#f1f6f4] disabled:opacity-60"
         >
-          {tr("Débloquer séparément — 8,90 €","Unlock separately — €8.90")}
+          {tr("Débloquer séparément — 8,90 €","Unlock separately — $8.90")}
         </button>
         {error && <p className="mt-3 text-center text-xs font-semibold text-[#a34f39]">{error}</p>}
       </div>
@@ -86,12 +86,12 @@ export function PurchaseOptions({
           <span className="rounded-full bg-white px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#397268]">{tr("Le plus simple","Simplest option")}</span>
         </div>
         <div className="mt-2 flex items-baseline gap-2">
-          <span className="font-serif text-4xl font-semibold tracking-[-0.025em] text-[#123f38]">{tr("8,90 €","€8.90")}</span>
+          <span className="font-serif text-4xl font-semibold tracking-[-0.025em] text-[#123f38]">{tr("8,90 €","$8.90")}</span>
           <span className="text-xs font-semibold text-[#78908a]">{tr("une seule fois","one-time")}</span>
         </div>
         <p className="mt-3 text-sm leading-6 text-[#526f68]">{tr("Toutes les explications, les contrôles factuels, les questions et le PDF privé. Aucun abonnement.","All explanations, factual checks, questions and the private PDF. No subscription.")}</p>
         <span className="mt-5 flex w-full justify-center rounded-full bg-[#0c5b50] px-4 py-3.5 text-sm font-semibold text-white">
-          {loading === "single" ? tr("Ouverture de Stripe…","Opening Stripe…") : locale === "en" ? `View all ${lineCount} explanations — €8.90` : `Voir les ${lineCount} explications — 8,90 €`}
+          {loading === "single" ? tr("Ouverture de Stripe…","Opening Stripe…") : locale === "en" ? `View all ${lineCount} explanations — $8.90` : `Voir les ${lineCount} explications — 8,90 €`}
         </span>
       </button>
 
@@ -114,11 +114,11 @@ export function PurchaseOptions({
             >
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#78908a]">DevisVéto Plus</p>
-                <span className="text-sm font-semibold text-[#123f38]">{tr("6,90 € / mois","€6.90/month")}</span>
+                <span className="text-sm font-semibold text-[#123f38]">{tr("6,90 € / mois","$6.90/month")}</span>
               </div>
               <p className="mt-3 text-sm leading-6 text-[#647d77]">{tr("Ce rapport est inclus, puis 1 nouveau crédit chaque mois, cumulable jusqu’à 3. Résiliable à tout moment depuis les paramètres.","This report is included, then one new credit each month, with up to three available. Cancel at any time in settings.")}</p>
               <span className="mt-4 flex w-full justify-center rounded-full border border-[#bfd5ce] px-4 py-3 text-sm font-semibold text-[#315f57]">
-                {loading === "monthly" ? tr("Ouverture de Stripe…","Opening Stripe…") : tr("Choisir DevisVéto Plus — 6,90 € / mois","Choose DevisVéto Plus — €6.90/month")}
+                {loading === "monthly" ? tr("Ouverture de Stripe…","Opening Stripe…") : tr("Choisir DevisVéto Plus — 6,90 € / mois","Choose DevisVéto Plus — $6.90/month")}
               </span>
             </button>
           )}
