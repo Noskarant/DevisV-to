@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Guides pour comprendre un devis ou une facture vétérinaire",
   description:
     "Guides pratiques pour lire un devis vétérinaire, comprendre une facture, préparer les questions à poser et identifier les postes d’une opération ou d’une anesthésie.",
-  alternates: { canonical: "/guides" },
+  alternates: { canonical: "/guides", languages: {fr:"/guides",en:"/en/guides","x-default":"/guides"} },
   openGraph: {
     type: "website",
     locale: "fr_FR",
