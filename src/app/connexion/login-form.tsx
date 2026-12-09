@@ -44,7 +44,8 @@ function translateAuthError(message: string) {
   return "Le lien n’a pas pu être envoyé. Vérifiez l’adresse, puis réessayez dans quelques instants.";
 }
 
-export function LoginForm() {
+export function LoginForm({ locale = "fr" }: { locale?: "fr" | "en" } = {}) {
+  const tr = (fr: string, en: string) => locale === "en" ? en : fr;
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -58,7 +59,7 @@ export function LoginForm() {
       const response = await fetch("/api/auth/magic-link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), locale }),
       });
 
       if (!response.ok) {
@@ -67,7 +68,7 @@ export function LoginForm() {
           status: response.status,
           message: payload?.error ?? "unknown",
         });
-        setErrorMessage(payload?.error ?? translateAuthError(""));
+        setErrorMessage(locale === "en" ? (payload?.error ?? "The secure link could not be sent. Please try again.") : payload?.error ?? translateAuthError(""));
         setStatus("error");
         return;
       }
@@ -76,7 +77,7 @@ export function LoginForm() {
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       console.error("[DevisVeto auth] magic link failed", error);
-      setErrorMessage(translateAuthError(message));
+      setErrorMessage(locale === "en" ? "The secure link could not be sent. Check your connection and try again." : translateAuthError(message));
       setStatus("error");
     }
   }
@@ -89,12 +90,12 @@ export function LoginForm() {
             <MailIcon />
           </span>
           <div>
-            <p className="font-extrabold">Votre lien est en route.</p>
+            <p className="font-extrabold">{tr("Votre lien est en route.","Your sign-in link is on its way.")}</p>
             <p className="mt-1 text-sm leading-6 text-[#4e756d]">
-              Consultez la boîte mail de <strong className="font-bold text-[#245e53]">{email}</strong>, puis cliquez sur le lien pour accéder à votre espace.
+              {tr("Consultez la boîte mail de","Check the inbox for")} <strong className="font-bold text-[#245e53]">{email}</strong>{tr(", puis cliquez sur le lien pour accéder à votre espace.", ", then click the link to sign in.")}
             </p>
             <p className="mt-2 text-xs leading-5 text-[#64867f]">
-              Pensez aux courriers indésirables. Le message peut prendre quelques instants à arriver.
+              {tr("Pensez aux courriers indésirables. Le message peut prendre quelques instants à arriver.","Check your spam folder if the email does not arrive shortly.")}
             </p>
           </div>
         </div>
@@ -105,7 +106,7 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="mt-8">
       <label htmlFor="email" className="text-sm font-extrabold text-[#244941]">
-        Votre adresse email
+        {tr("Votre adresse email","Your email address")}
       </label>
       <div className="relative mt-2">
         <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[#78908b]">
@@ -117,7 +118,7 @@ export function LoginForm() {
           required
           autoComplete="email"
           inputMode="email"
-          placeholder="vous@exemple.fr"
+          placeholder={tr("vous@exemple.fr","you@example.com")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="h-14 w-full rounded-2xl border border-[#cddbd6] bg-white pl-12 pr-4 text-base text-[#173f38] shadow-sm transition placeholder:text-[#a1b0ac] focus:border-[#4e9083] focus:outline-none focus:ring-4 focus:ring-[#cfe8df]/70"
@@ -131,11 +132,11 @@ export function LoginForm() {
         {status === "sending" ? (
           <>
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-            Envoi du lien sécurisé…
+            {tr("Envoi du lien sécurisé…","Sending your secure link…")}
           </>
         ) : (
           <>
-            M’envoyer le lien sécurisé
+            {tr("M’envoyer le lien sécurisé","Email me a secure link")}
             <ArrowIcon />
           </>
         )}
@@ -146,7 +147,7 @@ export function LoginForm() {
         </p>
       )}
       <p className="mt-3 text-center text-xs leading-5 text-[#78908b]">
-        Première visite ? Votre espace est créé automatiquement. Aucun mot de passe à choisir.
+        {tr("Première visite ? Votre espace est créé automatiquement. Aucun mot de passe à choisir.","First visit? Your account is created automatically. No password required.")}
       </p>
     </form>
   );
