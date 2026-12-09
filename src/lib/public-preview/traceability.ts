@@ -10,6 +10,7 @@ type EnrichInput = {
   ocrConfidence: number | null;
   documentType: "devis" | "facture";
   petName: string;
+  locale?: "fr" | "en";
 };
 
 function unique(values: Array<string | null | undefined>) {
@@ -71,7 +72,7 @@ function safeReadingStatus(line: PreviewLine, sourceFound: boolean): ReadingStat
   return line.confidence === "high" ? "clear" : "uncertain";
 }
 
-function enrichLine(line: PreviewLine, pages: PageSource[], fallbackQuestion?: string): PreviewLine {
+function enrichLine(line: PreviewLine, pages: PageSource[], fallbackQuestion?: string, locale: "fr" | "en" = "fr", currency = "EUR"): PreviewLine {
   const source = bestSource(line, pages);
   const sourcePage = line.source_page && line.source_page <= pages.length ? line.source_page : source?.page ?? null;
   const suppliedQuote = line.source_quote?.trim() || null;
@@ -87,8 +88,8 @@ function enrichLine(line: PreviewLine, pages: PageSource[], fallbackQuestion?: s
   const explicitElements = line.explicit_elements.length
     ? unique(line.explicit_elements).slice(0, 8)
     : unique([
-        sourceFound ? `Libellé retrouvé page ${sourcePage}.` : null,
-        line.amount !== null ? `Montant associé lisible : ${line.amount.toFixed(2).replace(".", ",")} €.` : null,
+        sourceFound ? (locale === "en" ? `Label found on page ${sourcePage}.` : `Libellé retrouvé page ${sourcePage}.`) : null,
+        line.amount !== null ? (locale === "en" ? `Visible line amount: ${new Intl.NumberFormat("en-GB", {style: "currency", currency}).format(line.amount)}.` : `Montant associé lisible : ${new Intl.NumberFormat("fr-FR", {style: "currency", currency}).format(line.amount)}.`) : null,
       ]);
 
   return {
@@ -199,9 +200,38 @@ function buildChecks(preview: PreviewPayload, sourceText: string, documentType: 
   return checks.slice(0, 10);
 }
 
-function buildEmail(petName: string, questions: string[]) {
+function englishChecks(preview: PreviewPayload, sourceText: string, documentType: "devis" | "facture"): DocumentCheck[] {
+  const values = preview.lines.map(line => line.amount).filter((value): value is number => value !== null && Number.isFinite(value));
+  const sum = Math.round(values.reduce((a,b) => a+b,0)*100)/100;
+  const money = (value: number) => new Intl.NumberFormat("en-GB", {style:"currency",currency:preview.currency}).format(value);
+  const delta = preview.total_amount === null ? null : Math.round((preview.total_amount-sum)*100)/100;
+  const missing = preview.lines.length - values.length;
+  const counts = new Map<string, number>();
+  for (const line of preview.lines) { const key = normalized(line.original_label); counts.set(key,(counts.get(key) ?? 0)+1); }
+  const duplicates = [...counts.values()].filter(n=>n>1).length;
+  const range = /\d[\d ,.]*[,.]\d{2}\s*(?:to|[-–])\s*[£$€]?\s*\d/i.test(sourceText);
+  const deposit = sourceText.match(/\b(?:deposit|advance payment)\s*[:\-]?\s*(?:[£$€]?\s*\d[\d,.]*\s*%?)/i);
+  const validity = sourceText.match(/\b(?:valid until|valid for|expires on)\s*[^\n.]{1,60}/i);
+  const tax = /\b(?:VAT|GST|HST|sales tax|tax included|tax excl)\b/i.test(sourceText);
+  const discount = /\b(?:discount|rebate|credit)\b/i.test(sourceText);
+  const kind = /\binvoice\b/i.test(sourceText) ? "invoice" : /\b(?:estimate|quotation|quote)\b/i.test(sourceText) ? "estimate" : null;
+  const declared = documentType === "devis" ? "estimate" : "invoice";
+  return [
+    {key:"sum", label:"Line amounts and total",status: !values.length || delta===null ? "info" : Math.abs(delta)<=0.03 ? "ok" : "attention", detail: !values.length ? "No usable line amounts were found." : delta===null ? "Readable amounts add up to "+money(sum)+", but no reliable grand total was identified." : Math.abs(delta)<=0.03 ? "The line amounts match the stated total: "+money(sum)+"." : "Readable line amounts add up to "+money(sum)+", compared with the stated total of "+money(preview.total_amount!)+". Tax, discounts, deposits or a bundled line may explain the difference of "+money(Math.abs(delta))+"."},
+    {key:"missing_amounts",label:"Individual amounts",status:missing?"attention":"ok",detail:missing?missing+" line(s) have no separate readable amount.":"Every extracted service has a readable amount."},
+    {key:"duplicates",label:"Repeated labels",status:duplicates?"attention":"ok",detail:duplicates?duplicates+" label(s) repeat; they may represent separate services.":"No identical repeated labels were detected."},
+    {key:"range",label:"Estimated range",status:"info",detail:range?"A possible range appears in the document.":"No explicit range was detected."},
+    {key:"deposit",label:"Deposit",status:"info",detail:deposit?"The document mentions: "+deposit[0].trim():"No explicit deposit was detected."},
+    {key:"validity",label:"Validity or period",status:"info",detail:validity?"The document mentions: "+validity[0].trim():"No explicit validity period was detected."},
+    {key:"tax_discount",label:"Taxes and discounts",status:"info",detail:(tax?"A tax reference is present.":"No explicit tax reference was detected.")+(discount?" A discount or credit is also mentioned.":"")},
+    {key:"document_type",label:"Document type",status:kind&&kind!==declared?"attention":"ok",detail:kind?"Detected "+kind+"; declared "+declared+".":"Document type is based on your selection: "+declared+"."}
+  ];
+}
+
+function buildEmail(petName: string, questions: string[], locale: "fr" | "en" = "fr") {
   const selected = questions.slice(0, 3);
   if (!selected.length) return { subject: null, body: null };
+  if (locale === "en") return { subject: `Questions about ${petName}’s veterinary document`, body: ["Hello,", "", `To better understand the document for ${petName}, could you clarify the following points?`, "", ...selected.map((question,index)=>`${index+1}. ${question}`), "", "Thank you for your help."].join("\n") };
   const body = [
     "Bonjour,",
     "",
@@ -217,7 +247,7 @@ function buildEmail(petName: string, questions: string[]) {
 export function enrichPreviewWithTraceability(input: EnrichInput): PreviewPayload {
   const pages = parsePages(input.sourceText);
   const fallbackQuestions = input.preview.questions;
-  const lines = input.preview.lines.map((line, index) => enrichLine(line, pages, fallbackQuestions[index]));
+  const lines = input.preview.lines.map((line, index) => enrichLine(line, pages, fallbackQuestions[index], input.locale, input.preview.currency));
   const questions = unique([
     ...lines.map((line) => line.suggested_question),
     ...input.preview.questions,
@@ -227,22 +257,22 @@ export function enrichPreviewWithTraceability(input: EnrichInput): PreviewPayloa
   const insufficient = lines.length < 1 || (input.preview.total_amount === null && lines.length < 2) || ((input.ocrConfidence ?? 1) < 0.55 && sourceRatio < 0.35);
   const partial = !insufficient && ((input.ocrConfidence !== null && input.ocrConfidence < 0.72) || sourceRatio < 0.65);
   const documentReadability = insufficient ? "insufficient" : partial ? "partial" : "usable";
-  const email = buildEmail(input.petName, priorityQuestions);
+  const email = buildEmail(input.petName, priorityQuestions, input.locale);
 
   return {
     ...input.preview,
     lines,
     questions,
     priority_questions: priorityQuestions,
-    document_checks: buildChecks({ ...input.preview, lines }, input.sourceText, input.documentType),
+    document_checks: input.locale === "en" ? englishChecks({ ...input.preview, lines }, input.sourceText, input.documentType) : buildChecks({ ...input.preview, lines }, input.sourceText, input.documentType),
     page_count: input.pageCount || pages.length || null,
     document_readability: documentReadability,
     email_subject: email.subject,
     email_body: email.body,
     warnings: unique([
       ...input.preview.warnings,
-      documentReadability === "partial" ? "Certaines informations sont lisibles, mais quelques zones doivent être vérifiées sur le document original." : null,
-      documentReadability === "insufficient" ? "Le document n’est pas assez lisible pour produire un rapport fiable. Ajoutez une photo plus nette ou le PDF original." : null,
+      documentReadability === "partial" ? (input.locale === "en" ? "Some information is readable, but parts need checking against the original document." : "Certaines informations sont lisibles, mais quelques zones doivent être vérifiées sur le document original.") : null,
+      documentReadability === "insufficient" ? (input.locale === "en" ? "The document is not readable enough for a reliable report. Add a clearer photo or the original PDF." : "Le document n’est pas assez lisible pour produire un rapport fiable. Ajoutez une photo plus nette ou le PDF original.") : null,
     ]).slice(0, 10),
   };
 }
