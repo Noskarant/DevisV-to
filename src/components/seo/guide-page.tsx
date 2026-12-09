@@ -37,6 +37,8 @@ function CheckIcon() {
 
 export function GuidePage({ guide }: GuidePageProps) {
   const relatedGuides = getRelatedGuides(guide);
+  const readingText = [guide.title, guide.intro, ...guide.takeaway, ...guide.sections.flatMap((section) => [section.title, ...(section.paragraphs ?? []), ...(section.bullets ?? []), section.callout?.body ?? ""]), ...guide.faqs.flatMap((faq) => [faq.question, faq.answer])].join(" ");
+  const readingMinutes = Math.max(1, Math.ceil(readingText.trim().split(/\s+/).length / 200));
   const formattedDate = new Intl.DateTimeFormat("fr-FR", {
     day: "numeric",
     month: "long",
@@ -87,7 +89,7 @@ export function GuidePage({ guide }: GuidePageProps) {
               <p className="mt-6 max-w-3xl text-base leading-8 text-[#58756e] sm:text-lg">{guide.intro}</p>
               <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#e4ece9] pt-5 text-xs font-semibold text-[#6c837d]">
                 <span>Mis à jour le {formattedDate}</span>
-                <span>Lecture : environ 6 minutes</span>
+                <span>Lecture : environ {readingMinutes} min</span>
                 <span>Contenu éditorial DevisVéto</span>
               </div>
             </header>
