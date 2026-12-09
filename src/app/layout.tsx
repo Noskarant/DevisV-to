@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Onest, Source_Sans_3 } from "next/font/google";
 import { GlobalAccountBar } from "@/components/global-account-bar";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -70,18 +71,19 @@ export const viewport: Viewport = {
   themeColor: "#fbfaf6",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const english = (await headers()).get("x-devis-locale") === "en";
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "DevisVéto",
     alternateName: "DevisVeto",
     url: appUrl,
-    inLanguage: "fr-FR",
+    inLanguage: english ? "en" : "fr-FR",
     description:
       "Service d’explication des devis et factures vétérinaires, sans diagnostic ni comparaison de prix.",
   };
@@ -96,7 +98,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="fr" className={`${onest.variable} ${sourceSans.variable} h-full antialiased`}>
+    <html lang={english ? "en" : "fr"} className={`${onest.variable} ${sourceSans.variable} h-full antialiased`}>
       <body className="min-h-full bg-[#fbfaf6] font-sans text-[#173b35]">
         <JsonLd data={[websiteJsonLd, organizationJsonLd]} />
         <GlobalAccountBar />
