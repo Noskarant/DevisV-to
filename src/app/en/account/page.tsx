@@ -145,7 +145,7 @@ export default async function DashboardPage() {
               <div>
                 <p className="text-xs font-semibold uppercase text-[#5d8179]">DevisVéto Plus</p>
                 <h2 className="mt-2 font-serif text-3xl text-[#123f38]">
-                  {subscriptionActive ? "Your subscription is active" : "DevisVéto Plus · €6.90/month"}
+                  {subscriptionActive ? "Your subscription is active" : "DevisVéto Plus · $6.90/month"}
                 </h2>
               </div>
               <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#397268] shadow-sm">
