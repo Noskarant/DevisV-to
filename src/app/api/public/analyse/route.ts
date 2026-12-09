@@ -47,9 +47,9 @@ function readableFilename(filename: string) {
     .trim();
 }
 
-function documentTitle(documentType: "devis" | "facture", intervention: string | null | undefined, filename: string) {
-  const prefix = documentType === "facture" ? "Facture" : "Devis";
-  const subject = intervention?.trim() || readableFilename(filename) || "Document vétérinaire";
+function documentTitle(documentType: "devis" | "facture", intervention: string | null | undefined, filename: string, locale: "fr" | "en" = "fr") {
+  const prefix = locale === "en" ? (documentType === "facture" ? "Invoice" : "Estimate") : (documentType === "facture" ? "Facture" : "Devis");
+  const subject = intervention?.trim() || readableFilename(filename) || (locale === "en" ? "Veterinary document" : "Document vétérinaire");
   return `${prefix} · ${subject}`.slice(0, 180);
 }
 
@@ -201,7 +201,7 @@ export async function POST(request: Request) {
         pet_id: pet.id,
         case_type: "devis_upload",
         document_type: input.document_type,
-        document_title: `${input.document_type === "facture" ? "Facture" : "Devis"} · ${readableFilename(file.name) || pet.name}`.slice(0, 180),
+        document_title: `${locale === "en" ? (input.document_type === "facture" ? "Invoice" : "Estimate") : (input.document_type === "facture" ? "Facture" : "Devis")} · ${readableFilename(file.name) || pet.name}`.slice(0, 180),
         status: "extraction_pending",
         emergency_context: input.emergency_context,
         user_description: input.user_description || null,
@@ -308,7 +308,7 @@ export async function POST(request: Request) {
       .from("cases")
       .update({
         status: "extracted",
-        document_title: documentTitle(input.document_type, preview.intervention, file.name),
+        document_title: documentTitle(input.document_type, preview.intervention, file.name, locale),
         detected_total_amount: preview.total_amount,
         currency: preview.currency,
       })
